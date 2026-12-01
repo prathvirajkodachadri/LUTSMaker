@@ -3396,3 +3396,169 @@ input[type="range"]::-moz-range-track {
     grid-template-columns: repeat(8, minmax(34px, 1fr));
   }
 }
+
+/* Skin hue measurement stays separate from all grading/export controls. */
+.skin-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.skin-image-area {
+  position: absolute;
+}
+.skin-overlay.selecting .skin-image-area {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  outline: 1px dashed #f1bd85;
+}
+.skin-image-area:focus-visible {
+  outline: 2px solid #f1bd85;
+}
+.skin-selection-box {
+  position: absolute;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #161b18;
+  pointer-events: none;
+}
+.skin-selection-box span {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: #17221de8;
+  color: #fff;
+  font-size: 8px;
+  padding: 4px;
+  white-space: nowrap;
+}
+.skin-selection-toolbar {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px;
+  background: #14221cf2;
+  border: 1px solid #779d88;
+  color: #dfebe3;
+  font-size: 10px;
+}
+.skin-selection-toolbar span {
+  flex: 1;
+}
+.skin-selection-toolbar button,
+.skin-tool-buttons button {
+  padding: 7px 9px;
+  border: 1px solid #56765f;
+  border-radius: 4px;
+  color: #d3e9dc;
+  background: #24392c;
+  cursor: pointer;
+  font: inherit;
+}
+.skin-tool-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.skin-tools {
+  padding: 10px 14px 18px;
+  font-size: 10px;
+  color: #a8beb0;
+  line-height: 1.6;
+}
+.skin-line-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f1bd85;
+  cursor: pointer;
+}
+.skin-line-toggle input {
+  accent-color: #f1bd85;
+}
+.skin-tool-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.skin-tools p {
+  margin: 8px 0;
+}
+.skin-tools summary {
+  cursor: pointer;
+  color: #c2d8ca;
+}
+.skin-reading {
+  padding: 8px;
+  background: #101a14;
+  border: 1px solid #3a5041;
+  border-radius: 4px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.skin-reading i {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid #ccd8ce;
+  border-radius: 4px;
+}
+.skin-reading small {
+  display: block;
+  font-size: 9px;
+  color: #8eaa98;
+}
+.scope-wrap.vector-wrap canvas {
+  object-fit: contain;
+  background: #111516;
+}
+.scopes-panel:has(.skin-tools) {
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .skin-tools {
+    font-size: 12px;
+    padding: 14px 20px 24px;
+  }
+  .skin-tool-buttons button,
+  .skin-selection-toolbar button {
+    min-height: 44px;
+  }
+  .skin-line-toggle {
+    min-height: 44px;
+  }
+  .skin-selection-toolbar {
+    font-size: 11px;
+  }
+}
+@media (min-width: 901px) {
+  .studio-grid:has(.skin-tools) .scopes-panel {
+    grid-row: 1 / 3;
+    align-self: end;
+    height: min(510px, 65%);
+    min-height: 0;
+  }
+  .studio-grid:has(.skin-tools) .adjustments-panel {
+    grid-row: 1 / 3;
+    align-self: start;
+    height: calc(100% - min(510px, 65%));
+    min-height: 0;
+  }
+  .scope-wrap.vector-wrap {
+    height: 180px;
+  }
+}
+.scope-wrap.vector-wrap .scope-scale {
+  display: none;
+}
+.scope-wrap.vector-wrap canvas {
+  width: 100%;
+}

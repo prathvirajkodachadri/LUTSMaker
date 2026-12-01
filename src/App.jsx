@@ -38,6 +38,8 @@ import {
   X,
 } from "lucide-react";
 import { defaultGrade, PRESETS, clamp } from "./engine.js";
+import SkinSelection from "./SkinSelection.jsx";
+import { averagePatch } from "./skinTone.js";
 import { createRenderer } from "./renderer.js";
 import {
   Slider,
@@ -156,6 +158,9 @@ export default function App() {
   const [activeLook, setActiveLook] = useState("original"),
     [category, setCategory] = useState("Primary"),
     [tool, setTool] = useState("wheels");
+  const [skinSelection, setSkinSelection] = useState(null);
+  const [skinSelecting, setSkinSelecting] = useState(false);
+  const previousSkinSelection = useRef(null);
   const [hslChannel, setHSLChannel] = useState("red");
   const [scope, setScope] = useState("RGB parade"),
     [mobile, setMobile] = useState("grade");
@@ -203,6 +208,59 @@ export default function App() {
     if (window.matchMedia("(max-width: 900px)").matches)
       window.scrollTo({ top: 0 });
   }, [category, mobile]);
+  const skinScratch = useRef();
+  const sampleSkin = useCallback((box) => {
+    const media = mediaRef.current,
+      lut = testedRef.current || previewLUT.current;
+    const w = media?.videoWidth || media?.naturalWidth,
+      h = media?.videoHeight || media?.naturalHeight;
+    if (
+      !media ||
+      !lut ||
+      !w ||
+      !h ||
+      !box?.width ||
+      !box?.height ||
+      media.seeking
+    )
+      return null;
+    const scratch =
+      skinScratch.current ||
+      (skinScratch.current = document.createElement("canvas"));
+    scratch.width = 48;
+    scratch.height = 48;
+    const ctx = scratch.getContext("2d", { willReadFrequently: true });
+    try {
+      ctx.drawImage(
+        media,
+        box.x * w,
+        box.y * h,
+        box.width * w,
+        box.height * h,
+        0,
+        0,
+        48,
+        48,
+      );
+      return averagePatch(ctx.getImageData(0, 0, 48, 48).data, lut);
+    } catch {
+      return null;
+    }
+  }, []);
+  const beginSkinSample = () => {
+    videoRef.current?.pause();
+    previousSkinSelection.current = skinSelection;
+    setSkinSelection(
+      skinSelection || { x: 0.45, y: 0.4, width: 0.1, height: 0.12 },
+    );
+    setSkinSelecting(true);
+    setCompare(0);
+    window.scrollTo({ top: 0 });
+  };
+  const cancelSkinSample = () => {
+    setSkinSelection(previousSkinSelection.current);
+    setSkinSelecting(false);
+  };
   const notify = useCallback((text) => setToast({ text, key: Date.now() }), []);
   useEffect(() => {
     if (!toast) return;
@@ -407,6 +465,8 @@ export default function App() {
       return;
     }
     videoRef.current?.pause();
+    setSkinSelection(null);
+    setSkinSelecting(false);
     setPlaying(false);
     setTime(0);
     setLoaded(false);
@@ -883,6 +943,23 @@ export default function App() {
                 ref={canvasRef}
                 aria-label="Colour graded footage preview"
               />
+              <SkinSelection
+                canvasRef={canvasRef}
+                selection={skinSelection}
+                selecting={skinSelecting}
+                onChange={setSkinSelection}
+                onFinish={() => setSkinSelecting(false)}
+                onCancel={cancelSkinSample}
+              />
+              {skinSelecting && (
+                <div className="skin-selection-toolbar">
+                  <span>Drag over cheek or forehead · arrows move box</span>
+                  <button onClick={() => setSkinSelecting(false)}>
+                    Use patch
+                  </button>
+                  <button onClick={cancelSkinSample}>Cancel sample</button>
+                </div>
+              )}
               <div className="viewer-badges">
                 <span
                   className={compare === 1 ? "original-badge" : "grade-badge"}
@@ -1260,7 +1337,19 @@ export default function App() {
             />
           )}
         </section>
-        <Scopes canvasRef={canvasRef} type={scope} setType={setScope} />
+        <Scopes
+          canvasRef={canvasRef}
+          type={scope}
+          setType={setScope}
+          selection={skinSelection}
+          selecting={skinSelecting}
+          onSample={beginSkinSample}
+          onClear={() => {
+            setSkinSelection(null);
+            setSkinSelecting(false);
+          }}
+          sampleSkin={sampleSkin}
+        />
       </main>
       <footer className="status-bar">
         <div>
@@ -1570,8 +1659,16 @@ export default function App() {
             <p className="help-note">
               MP4 / H.264 is the safest choice across browsers. MOV is a
               container; ProRes and HEVC availability depends on your device.
-              Scopes are sampled monitoring aids, not calibrated instruments.
-              Mobile uses inline, muted playback until you enable audio.
+              Scopes are sampled monitoring aids, not calibrated instruments. In
+              Scopes → Vectorscope, enable the skin tone reference line and
+              choose Sample skin area. Playback pauses; drag a small box over a
+              cheek or forehead. Arrows move the box, Shift+arrows resize it,
+              Enter accepts and Escape cancels. The white patch marker measures
+              graded colour even in Original/Split view. The line is a hue
+              guide, not a perfect-skin target, exposure meter or face detector.
+              The box does not track faces or restrict grading; Clear sample
+              removes it. Mobile uses inline, muted playback until you enable
+              audio.
             </p>
             <button className="button accent" onClick={() => setHelp(false)}>
               Back to the studio <ArrowUpRight size={15} />
