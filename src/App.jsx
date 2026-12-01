@@ -40,7 +40,7 @@ import {
 import { defaultGrade, PRESETS, clamp } from "./engine.js";
 import { createRenderer } from "./renderer.js";
 import { Slider, Wheel, Curves, Scopes, IconButton } from "./components.jsx";
-const STILL = "/media/alpine.jpg";
+const STILL = `${import.meta.env.BASE_URL}media/alpine.jpg`;
 function getSaved() {
   try {
     return JSON.parse(localStorage.getItem("chromatic-project"));
@@ -100,7 +100,11 @@ function makeLUT(grade, size, name) {
     });
     const timeout = setTimeout(() => {
       w.terminate();
-      reject(new Error("LUT generation took too long. Try a smaller resolution or close other browser tabs."));
+      reject(
+        new Error(
+          "LUT generation took too long. Try a smaller resolution or close other browser tabs.",
+        ),
+      );
     }, 30000);
     w.onmessage = ({ data }) => {
       clearTimeout(timeout);
@@ -493,7 +497,11 @@ export default function App() {
   const exportLUT = async (test = false) => {
     test ? setTestBusy(true) : setExportBusy(true);
     try {
-      const result = await makeLUT(grade, size, test ? undefined : exportName || "Untitled grade");
+      const result = await makeLUT(
+        grade,
+        size,
+        test ? undefined : exportName || "Untitled grade",
+      );
       if (test) {
         setTested(result);
         setCompare(0);
@@ -608,7 +616,11 @@ export default function App() {
         }}
       />
       <header className="app-header">
-        <a className="brand" href="/" aria-label="Chromatic studio home">
+        <a
+          className="brand"
+          href={import.meta.env.BASE_URL}
+          aria-label="Chromatic studio home"
+        >
           <span className="brand-mark">
             <Layers2 size={23} />
           </span>

@@ -20,6 +20,32 @@ npm run preview
 
 Deploy `dist/` to any HTTPS static host. No API, database, credentials, external fonts, analytics, or media-upload service is required. The development server accepts Arena preview hosts and binds to `0.0.0.0`.
 
+## GitHub Pages deployment
+
+The project site is **https://prathvirajkodachadri.github.io/LUTSMaker/**.
+
+Vite source files cannot be published directly from `main` with the legacy branch/Jekyll Pages builder: browsers cannot execute source JSX, and domain-root asset URLs do not work at the project prefix.
+
+The deployment workflow is preserved as the inactive template [`docs/deploy-pages.yml.example`](docs/deploy-pages.yml.example). It is not installed automatically because the repository integration does not have permission to write GitHub Actions workflow files. **Merging this fix alone will not deploy the website.** A repository owner must complete these one-time steps:
+
+1. Merge the deployment fix into `main`.
+2. In **Repository Settings → Pages → Build and deployment → Source**, choose **GitHub Actions** (not “Deploy from a branch”).
+3. Open [`docs/deploy-pages.yml.example`](docs/deploy-pages.yml.example) on `main` and copy its complete contents.
+4. On the repository's **Code** tab, select **Add file → Create new file**. Name the file **`.github/workflows/deploy-pages.yml`**, paste the copied YAML, and commit it to `main` through GitHub (or open and merge a PR if branch protection requires it). Do not retain the `.example` suffix in the installed filename. Creating an active workflow requires the appropriate repository permissions.
+5. Check the **Build, test and deploy GitHub Pages** workflow under **Actions**. Once the workflow exists on `main`, you can also select **Run workflow** on `main` to retry deployment. After a successful deployment, refresh **https://prathvirajkodachadri.github.io/LUTSMaker/**.
+
+Once installed, the workflow runs numerical tests, builds with `/LUTSMaker/` as Vite's base, browser-tests that exact production subpath, and uploads and deploys **only `dist/`**. Pull requests run the build and browser test without deploying; subsequent pushes to `main` deploy automatically. The `.example` template itself never runs. Do not commit `dist/` or point Pages at the source repository root.
+
+To reproduce the deployed build locally:
+
+```sh
+npm run test:pages                  # Build + real browser test at /LUTSMaker/
+npm run preview -- --base=/LUTSMaker/
+# Open http://localhost:4173/LUTSMaker/
+```
+
+The sample image and home link use `import.meta.env.BASE_URL`, so normal root-hosted builds (`npm run build`) still work. For another hosting prefix, use `npm run build -- --base=/your-prefix/`.
+
 ## Workflow
 
 1. Import MP4, MOV, or another browser-decodable video, using the media pool or drag and drop. The initial alpine image is an **AI-generated sample still**, not a simulated video player.
