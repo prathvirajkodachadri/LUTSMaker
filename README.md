@@ -67,7 +67,7 @@ The sample image and home link use `import.meta.env.BASE_URL`, so other hosting 
 ## Workflow
 
 1. Import MP4, MOV, or another browser-decodable video, using the media pool or drag and drop. The initial alpine image is an **AI-generated sample still**, not a simulated video player.
-2. Use Primary, Tonal, and RGB / HSL controls. Sliders support numeric entry and double-click reset. Lift, Gamma, Gain, and Offset wheels support pointer, touch, arrow keys, and individual reset.
+2. Use Primary, Tonal, RGB, and the colour-by-colour HSL mixer. Sliders support numeric entry and double-click reset. Lift, Gamma, Gain, and Offset wheels support pointer, touch, arrow keys, and individual reset.
 3. Shape master RGB and separate R/G/B piecewise-linear curves. Drag or keyboard-adjust points; double-click or use `+` to add points. Endpoints retain their input positions. Remove internal points with `−`.
 4. Monitor sampled RGB parade, histogram, waveform, or vectorscope. Compare original, graded, or a 50/50 split. Undo/redo stores up to 100 changes and groups continuous adjustments.
 5. Export a named 17³, 33³, or 65³ `.cube`. **Test on footage** displays the exact selected export lattice, including its interpolation, before downloading.
@@ -75,6 +75,31 @@ The sample image and home link use `import.meta.env.BASE_URL`, so other hosting 
 Videos remain temporary blob URLs. They are never uploaded or placed in localStorage / IndexedDB. Blob URLs are revoked on replacement and unmount. Only the project name and grading settings are saved in browser localStorage. There is one active media slot; importing replaces the previous clip. Video navigation uses the original browser decoder; frame stepping is an approximate 1/24 second, not guaranteed frame-accurate for every codec or variable-frame-rate file.
 
 On mobile, a bottom workspace switcher exposes touch-sized adjustment panels, two-column wheels, and a sticky preview in portrait. Landscape uses a side-by-side viewer and active panel. Safe-area insets, inline video, muted playback, and dynamic viewport units are supported.
+
+## Beginner-friendly colour controls
+
+### Colour-by-colour HSL
+
+Open **Adjustments → HSL** (on a phone, **Adjust → HSL**). Choose **Red, Orange, Yellow, Green, Aqua, Blue, Purple, or Magenta**, then use:
+
+- **Hue:** shift the selected colour toward its neighbouring hues.
+- **Saturation:** make that colour softer or more vivid.
+- **Lightness:** darken or brighten that colour range.
+
+All three sliders run from **−100 to +100**, with **0 unchanged**. Each colour keeps its own settings when you switch swatches. The swatches support pointer/touch and Left/Right/Home/End keyboard navigation. A small dot marks edited colours. **Reset** beside the selected colour resets only that range; the reset icon beside **COLOUR MIXER** clears all eight. Undo/redo, before/after, project saving, and `.cube` export include these settings. Older saved projects restore with a neutral mixer.
+
+This is a familiar mobile-editor-style interface, not a claim to reproduce another application's proprietary processing. Colour ranges overlap smoothly instead of forming harsh hue boundaries. It selects colours, **not faces or objects**: adjusting Orange can also affect orange clothing or scenery. The existing whole-image RGB, hue rotation, vibrance and luminance controls remain under **RGB**.
+
+### Readable colour wheels
+
+| Professional tool | Plain-language area | On-screen explanation |
+| ----------------- | ------------------- | --------------------- |
+| Lift              | Shadows             | Black levels          |
+| Gamma             | Midtones            | Faces and objects     |
+| Gain              | Highlights          | Brightness            |
+| Offset            | Entire image        | Overall exposure      |
+
+These labels are starting-point descriptions, not separate AI masks or new transforms. For example, midtone adjustments often influence faces but affect other pixels in the same tonal range too. Offset still applies the existing whole-image RGB offset; the separate **Exposure** slider remains the EV multiplier. Wheel keyboard controls and existing saved grades retain their behaviour.
 
 ## Colour pipeline
 
@@ -88,8 +113,11 @@ This is a **display-referred SDR creative grading tool**, not a clone of Resolve
 4. Smooth shadow/highlight and black/white weighting.
 5. Per-channel RGB multipliers.
 6. Luma-weighted saturation, adaptive vibrance, YIQ chroma hue rotation.
-7. Luminance offset, master curve, then per-channel curves.
-8. Clamp to `[0, 1]`.
+7. Selective HSL colour mixer with smoothly overlapping, circular hue ranges.
+8. Luminance offset, master curve, then per-channel curves.
+9. Clamp to `[0, 1]`.
+
+`src/hsl.js` implements the selective stage once for CPU, GPU-LUT preview, and export. Hue values map to ±45 degrees; saturation is multiplicative; lightness blends toward black or white. Neighbouring colour controls are blended using a smoothstep on circular hue intervals. A neutral chroma guard is inactive through `1/16` RGB chroma and ramps smoothly to full effect at `0.25`: this protects not just exact gray pixels, but also surrounding lattice vertices, preventing trilinear interpolation from introducing colour into off-grid grays even in a 17³ LUT. Zero or missing HSL values skip the stage completely, preserving existing grades. HSL lightness is not the same as the existing Rec.709-weighted global luminance control.
 
 All lattice values come from this function. The `.cube` writer emits `LUT_3D_SIZE`, `DOMAIN_MIN/MAX`, sanitized `TITLE`, and seven-decimal RGB entries in **red-fastest, green-next, blue-slowest order**. Identity grades export identity LUTs. There are no CSS filter approximations in the graded viewer.
 
@@ -116,6 +144,8 @@ The Linux browser suite uses packaged Chromium and extracts its runtime librarie
 Automated checks cover:
 
 - Identity, lattice dimensions, red-fastest order, all scalar controls, all wheels, curve channels, finite/clamped output, title safety, and preview vs serialized export sampling.
+- All 24 selective HSL controls, unrelated-colour isolation, RGB/HSL round-trip, gray protection (including off-grid LUT interpolation), red-wrap continuity, migration of old/partial settings, and 17³/33³/65³ HSL serialization parity.
+- Browser HSL swatches, independent per-colour settings, per-colour/all-colour reset, undo, reload persistence, touch layouts, exported values matching the saved transform, and readable wheel labels.
 - Real local H.264 MP4 import, decoding, playback, pause, seeking, approximate frame step, unsupported-file handling, resets, history, comparisons, wheel and curve edits, scope selection, `.cube` download, and 65³ exact-LUT testing.
 - Desktop 1440×1000, touch portrait 402×874, landscape 874×402, panel switching, export dialogs, and absence of horizontal overflow.
 - GPU shader vs CPU reference: maximum measured error **0.500 / 255** on a known RGB patch chart.
@@ -138,6 +168,7 @@ MOV describes a container, not a codec: ProRes, HEVC, and HDR support depend on 
 - `src/App.jsx` — workspace, media lifecycle, project state, undo/redo, export flow.
 - `src/components.jsx` — accessible controls, wheels, curves, sampled monitors.
 - `src/engine.js` — deterministic CPU grading, LUT sampling, `.cube` serialization.
+- `src/hsl.js` — selective hue/saturation/lightness transform, colour ranges, and saved-setting normalization.
 - `src/renderer.js` — WebGL 2 preview and Canvas 2D fallback.
 - `src/lut.worker.js` — background lattice generation and serialization.
 - `src/style.css` — desktop and mobile workspace layouts.

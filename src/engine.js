@@ -1,3 +1,4 @@
+import { defaultHSL, createHSLTransform } from "./hsl.js";
 // Display-referred, full-range RGB grading. The preview and export use this exact transform.
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const identityCurve = () => [
@@ -29,6 +30,7 @@ export function defaultGrade() {
     hue: 0,
     vibrance: 0,
     luminance: 0,
+    hsl: defaultHSL(),
     wheels: { lift: [0, 0], gamma: [0, 0], gain: [0, 0], offset: [0, 0] },
     curves: {
       rgb: identityCurve(),
@@ -110,6 +112,7 @@ function balance([x, y]) {
   return [x * 0.22 - y * 0.11, y * 0.16, -x * 0.22 - y * 0.11];
 }
 export function compileGrade(g) {
+  const selectiveHSL = createHSLTransform(g.hsl);
   const wheels = Object.fromEntries(
     Object.entries(g.wheels).map(([k, v]) => [k, balance(v)]),
   );
@@ -154,6 +157,7 @@ export function compileGrade(g) {
         y - 1.106 * ii + 1.703 * qq,
       ];
     }
+    if (selectiveHSL) c = selectiveHSL(c);
     return c.map((v, i) =>
       clamp(
         curveAt(
