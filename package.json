@@ -9,6 +9,7 @@
     "test": "node --test tests/*.test.js",
     "preview": "vite preview --host 0.0.0.0",
     "test:browser": "node tests/workflow.mjs",
+    "test:skin": "node tests/skin-browser.mjs",
     "test:external": "node tests/verify-ffmpeg.mjs",
     "build:pages": "vite build --base=/LUTSMaker/",
     "test:pages": "npm run build:pages && node tests/pages.mjs",

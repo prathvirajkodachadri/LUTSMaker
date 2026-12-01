@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useId } from "react";
 import { RotateCcw, Plus, Minus, Check } from "lucide-react";
 import { clamp, identityCurve } from "./engine.js";
+import { toChroma, vectorPoint, SKIN_ANGLE, skinReading } from "./skinTone.js";
 import { HSL_RANGES } from "./hsl.js";
 
 export const WHEEL_LABELS = {
@@ -546,8 +547,20 @@ function densityPlot(ctx, w, h) {
   };
 }
 
-export function Scopes({ canvasRef, type, setType }) {
+export function Scopes({
+  canvasRef,
+  type,
+  setType,
+  selection,
+  selecting,
+  onSample,
+  onClear,
+  sampleSkin,
+}) {
   const ref = useRef();
+  const [skinLine, setSkinLine] = useState(true),
+    [reading, setReading] = useState(null);
+
   useEffect(() => {
     const scratch = document.createElement("canvas");
     scratch.width = 160;
@@ -568,8 +581,8 @@ export function Scopes({ canvasRef, type, setType }) {
       if (lastVersion === source.frameVersion) return;
       lastVersion = source.frameVersion;
       const ctx = canvas.getContext("2d"),
-        w = (canvas.width = 640),
-        h = (canvas.height = 230);
+        w = (canvas.width = type === "Vectorscope" ? 400 : 640),
+        h = (canvas.height = type === "Vectorscope" ? 400 : 230);
       ctx.fillStyle = "#111516";
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = "#283032";
@@ -624,31 +637,73 @@ export function Scopes({ canvasRef, type, setType }) {
             ctx.stroke();
           });
           const targets = [
-            ["R", -0.17, 0.5],
-            ["Y", -0.5, 0.08],
-            ["G", -0.33, -0.42],
-            ["C", 0.17, -0.5],
-            ["B", 0.5, -0.08],
-            ["M", 0.33, 0.42],
+            ["R", [1, 0, 0]],
+            ["Y", [1, 1, 0]],
+            ["G", [0, 1, 0]],
+            ["C", [0, 1, 1]],
+            ["B", [0, 0, 1]],
+            ["M", [1, 0, 1]],
           ];
-          ctx.font = "12px monospace";
-          targets.forEach(([label, x, y]) => {
-            ctx.fillStyle = "#82908b";
-            ctx.fillText(label, w / 2 + x * h * 0.88, h / 2 - y * h * 0.88);
+          ctx.font = "13px monospace";
+          ctx.textAlign = "center";
+          targets.forEach(([label, rgb]) => {
+            const [x, y] = vectorPoint(toChroma(rgb));
+            ctx.fillStyle = "#a2b5ab";
+            ctx.fillText(label, x, y);
           });
           const plot = densityPlot(ctx, w, h);
           for (let p = 0; p < d.length; p += 4) {
-            const r = d[p] / 255,
-              g = d[p + 1] / 255,
-              b = d[p + 2] / 255;
-            const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            plot.point(
-              w / 2 + (b - y) * h * 0.7,
-              h / 2 - (r - y) * h * 0.7,
-              [178, 225, 199],
+            const [x, y] = vectorPoint(
+              toChroma([d[p] / 255, d[p + 1] / 255, d[p + 2] / 255]),
             );
+            plot.point(x, y, [178, 225, 199]);
           }
           plot.flush();
+          if (skinLine) {
+            const [x, y] = vectorPoint([
+              Math.cos(SKIN_ANGLE) * 0.5,
+              Math.sin(SKIN_ANGLE) * 0.5,
+            ]);
+            ctx.strokeStyle = "#f1bd85";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(w / 2, h / 2);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#f1bd85";
+            ctx.textAlign = "left";
+            ctx.fillText("SKIN REF", Math.max(8, x - 24), Math.max(16, y - 10));
+          }
+          const rgb = selection && sampleSkin?.(selection);
+          setReading(rgb ? { rgb, ...skinReading(rgb) } : null);
+          if (rgb) {
+            const [x, y] = vectorPoint(toChroma(rgb));
+            ctx.strokeStyle = "#14221b";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(x, y, 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y, 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x - 11, y);
+            ctx.lineTo(x + 11, y);
+            ctx.moveTo(x, y - 11);
+            ctx.lineTo(x, y + 11);
+            ctx.stroke();
+            ctx.font = "12px monospace";
+            ctx.textAlign = "left";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#14221b";
+            ctx.strokeText("PATCH", x + 14, y - 10);
+            ctx.fillStyle = "#fff";
+            ctx.fillText("PATCH", x + 14, y - 10);
+          }
         } else {
           const plot = densityPlot(ctx, w, h),
             colors = [
@@ -685,7 +740,7 @@ export function Scopes({ canvasRef, type, setType }) {
     draw();
     const id = setInterval(draw, 350);
     return () => clearInterval(id);
-  }, [canvasRef, type]);
+  }, [canvasRef, type, skinLine, selection, sampleSkin]);
   return (
     <section className="scopes-panel">
       <div className="panel-heading">
@@ -703,8 +758,14 @@ export function Scopes({ canvasRef, type, setType }) {
           ))}
         </select>
       </div>
-      <div className="scope-wrap">
-        <div className="scope-scale">
+      <div
+        className={`scope-wrap ${type === "Vectorscope" ? "vector-wrap" : ""}`}
+      >
+        <div
+          className="scope-scale"
+          aria-hidden="true"
+          style={type === "Vectorscope" ? { visibility: "hidden" } : undefined}
+        >
           <span>1023</span>
           <span>768</span>
           <span>512</span>
@@ -725,13 +786,83 @@ export function Scopes({ canvasRef, type, setType }) {
             <span>{type === "Vectorscope" ? "CHROMA" : "0"}</span>
             <span>
               {type === "Vectorscope"
-                ? "REC.709 LUMA COEFFICIENTS"
+                ? "REC.709 Cb / Cr"
                 : "DISPLAY-REFERRED RGB"}
             </span>
-            <span>{type === "Vectorscope" ? "2×" : "1023"}</span>
+            <span>{type === "Vectorscope" ? "FULL RANGE" : "1023"}</span>
           </>
         )}
       </div>
+      {type === "Vectorscope" && (
+        <div className="skin-tools">
+          <label className="skin-line-toggle">
+            <input
+              type="checkbox"
+              checked={skinLine}
+              onChange={(e) => setSkinLine(e.target.checked)}
+            />{" "}
+            Skin tone reference line
+          </label>
+          <div className="skin-tool-buttons">
+            <button onClick={onSample} disabled={selecting}>
+              {selection ? "Reselect skin area" : "Sample skin area"}
+            </button>
+            <button onClick={onClear} disabled={!selection}>
+              Clear sample
+            </button>
+          </div>
+          <p>
+            {selecting
+              ? "Drag a box on the preview. Keyboard: arrows move, Shift+arrows resize, Enter accepts, Escape cancels."
+              : "Drag a small box over a cheek or forehead."}
+          </p>
+          <div
+            className="skin-reading"
+            role="status"
+            aria-live="off"
+            aria-label="Skin sample reading"
+          >
+            {selection ? (
+              reading ? (
+                <>
+                  <i
+                    style={{
+                      background: `rgb(${reading.rgb.map((v) => Math.round(v * 255)).join(",")})`,
+                    }}
+                  />
+                  <span>
+                    {reading.reliable
+                      ? `Hue offset ${Math.abs(reading.delta).toFixed(1)}° ${reading.delta < 0 ? "clockwise" : "counterclockwise"} from reference`
+                      : "Low chroma — hue is unreliable"}
+                    <small>
+                      Graded patch · RGB{" "}
+                      {reading.rgb.map((v) => Math.round(v * 255)).join(" / ")}
+                    </small>
+                  </span>
+                </>
+              ) : (
+                "Waiting for a decoded frame…"
+              )
+            ) : (
+              "No patch selected"
+            )}
+          </div>
+          <details>
+            <summary>How to read this guide</summary>
+            <p>
+              Avoid lips, hair, deep shadows and shiny highlights. The dashed
+              line is an approximate skin-hue reference, not a perfect-skin
+              target, exposure guide or face detector. Complexions, lighting and
+              creative intent vary. The white marker averages the graded patch,
+              even in Original/Split view; the cloud shows the displayed
+              preview. Mixed colours can cancel in the average. The box stays
+              fixed during playback: it does not track faces or mask
+              adjustments. Move it by reselecting. Sampling never changes your
+              LUT.
+            </p>
+          </details>
+        </div>
+      )}
     </section>
   );
 }

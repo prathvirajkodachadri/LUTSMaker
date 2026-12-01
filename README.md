@@ -101,6 +101,22 @@ This is a familiar mobile-editor-style interface, not a claim to reproduce anoth
 
 These labels are starting-point descriptions, not separate AI masks or new transforms. For example, midtone adjustments often influence faces but affect other pixels in the same tonal range too. Offset still applies the existing whole-image RGB offset; the separate **Exposure** slider remains the EV multiplier. Wheel keyboard controls and existing saved grades retain their behaviour.
 
+### Skin tone reference and manual patch sampler
+
+Open **Video scopes → Vectorscope** (on a phone, **Scopes → Vectorscope**).
+
+1. Enable **Skin tone reference line** to show the dashed warm-colour guide.
+2. Choose **Sample skin area**. Playback pauses and the preview switches to Graded.
+3. Drag a small box over a cheek or forehead, avoiding eyes, lips, hair, deep shadows and specular highlights. Dragging works in either direction with mouse or touch; image letterboxing is excluded.
+4. A white **PATCH** crosshair shows the average graded colour on the vectorscope. The readout shows RGB and the angular hue offset from the reference, or a low-chroma warning when hue is unreliable.
+5. Grade normally to see the marker update. Use **Reselect skin area** to move it, or **Clear sample** to remove it. Keyboard selection supports arrows to move, Shift+arrows to resize, Enter to accept, and Escape/Cancel to restore the previous patch. A starting box supports keyboard-only selection.
+
+The reference is a guide, **not a universal skin-colour target**, exposure test, face detector, tracking feature or skin-only adjustment mask. Complexion, lighting, white balance, camera processing and creative intent matter. Similar-coloured scenery also plots near the line. A mixed patch can average toward neutral; low chroma makes hue ambiguous. The box remains fixed in normalized image coordinates when footage plays or seeks; reselect for a moving face. New footage clears it. The patch and reference toggle are temporary UI state, never stored with footage or baked into a LUT.
+
+**Scope mapping:** full-range display-referred Rec.709 Y′CbCr: `Y′ = .2126R′ + .7152G′ + .0722B′`, `Cb = (B′−Y′)/1.8556`, `Cr = (R′−Y′)/1.5748`. Positive Cb points right; positive Cr points up. Targets, trace, sample marker and the approximate **123° counterclockwise-from-+Cb** reference use this same mapping. The vectorscope now preserves a square plot aspect ratio rather than stretching its hue angles. This replaces the previous unnormalized colour-difference scope; grades and exported LUTs are unchanged.
+
+The full-frame cloud samples the **displayed comparison mode**. The separate patch marker **always samples graded colour**, including the selected exact-LUT test lattice if active, regardless of Original/Split comparison. A local 48×48 crop of the browser-decoded source is sampled through the active preview LUT per pixel, then averaged. It is an approximate monitoring sample, not a full-resolution calibrated measurement. Normal previews use 33³; export tests use the selected 17³/33³/65³ lattice. Neither UI overlays nor this sampler enter the image transform or export path.
+
 ## Colour pipeline
 
 This is a **display-referred SDR creative grading tool**, not a clone of Resolve's proprietary maths, a RAW processor, or an HDR mastering system.
@@ -135,6 +151,7 @@ Import the LUT as a full-range creative 3D LUT into Resolve, Premiere, After Eff
 npm test                         # Numerical LUT tests + safe publication tests
 npm run dev                      # Leave running in another terminal
 npm run test:browser              # Actual Chromium workflow, GPU, fallback, responsive tests
+npm run test:skin                 # Skin scope, graded ROI, mouse/touch/keyboard, GPU/CPU
 npm run test:release              # Actual checked-in Pages release on plain static hosting
 FFMPEG_PATH=/path/to/ffmpeg npm run test:external
 ```

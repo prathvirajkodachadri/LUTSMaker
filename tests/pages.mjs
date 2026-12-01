@@ -102,6 +102,21 @@ try {
   ).toBeEnabled();
   await expect(page.locator("video")).toHaveJSProperty("videoWidth", 320);
 
+  await page
+    .getByLabel("Scope type", { exact: true })
+    .selectOption("Vectorscope");
+  await expect(
+    page.getByLabel("Skin tone reference line", { exact: true }),
+  ).toBeChecked();
+  await page
+    .getByRole("button", { name: "Sample skin area", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "Select skin patch on preview" })
+    .press("Enter");
+  await expect(
+    page.getByLabel("Skin sample reading", { exact: true }),
+  ).toContainText("Graded patch");
   await page.getByRole("button", { name: "Export LUT", exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download LUT", exact: true }).click();
@@ -187,7 +202,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    `PASS ${publishedRoot} on plain static hosting at /LUTSMaker/: app, CSS, images, GPU/CPU engine, HSL controls/export, wheel labels, MP4 decoding, worker LUT download, home navigation, mobile portrait/landscape; no browser errors.`,
+    `PASS ${publishedRoot} on plain static hosting at /LUTSMaker/: app, CSS, images, GPU/CPU engine, HSL controls/export, skin reference/patch sampler, wheel labels, MP4 decoding, worker LUT download, home navigation, mobile portrait/landscape; no browser errors.`,
   );
 } finally {
   if (browser) await browser.close();
