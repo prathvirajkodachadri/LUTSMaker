@@ -39,7 +39,16 @@ import {
 } from "lucide-react";
 import { defaultGrade, PRESETS, clamp } from "./engine.js";
 import { createRenderer } from "./renderer.js";
-import { Slider, Wheel, Curves, Scopes, IconButton } from "./components.jsx";
+import {
+  Slider,
+  Wheel,
+  Curves,
+  Scopes,
+  IconButton,
+  HSLMixer,
+  WHEEL_LABELS,
+} from "./components.jsx";
+import { defaultHSL, normalizeHSL } from "./hsl.js";
 const STILL = `${import.meta.env.BASE_URL}media/alpine.jpg`;
 function getSaved() {
   try {
@@ -134,7 +143,11 @@ export default function App() {
   const saved = useRef(getSaved());
   const { grade, change, undo, redo, canUndo, canRedo } = useGrade(
     saved.current?.grade?.curves
-      ? { ...defaultGrade(), ...saved.current.grade }
+      ? {
+          ...defaultGrade(),
+          ...saved.current.grade,
+          hsl: normalizeHSL(saved.current.grade.hsl),
+        }
       : defaultGrade(),
   );
   const [project, setProject] = useState(
@@ -143,6 +156,7 @@ export default function App() {
   const [activeLook, setActiveLook] = useState("original"),
     [category, setCategory] = useState("Primary"),
     [tool, setTool] = useState("wheels");
+  const [hslChannel, setHSLChannel] = useState("red");
   const [scope, setScope] = useState("RGB parade"),
     [mobile, setMobile] = useState("grade");
   const [source, setSource] = useState(null),
@@ -176,6 +190,7 @@ export default function App() {
     blobRef = useRef(),
     fileRef = useRef(),
     stageRef = useRef(),
+    adjustmentScrollRef = useRef(),
     previewLUT = useRef();
   const modeRef = useRef(compare),
     loadedRef = useRef(loaded),
@@ -183,6 +198,11 @@ export default function App() {
   modeRef.current = compare;
   loadedRef.current = loaded;
   testedRef.current = tested;
+  useEffect(() => {
+    adjustmentScrollRef.current?.scrollTo({ top: 0 });
+    if (window.matchMedia("(max-width: 900px)").matches)
+      window.scrollTo({ top: 0 });
+  }, [category, mobile]);
   const notify = useCallback((text) => setToast({ text, key: Date.now() }), []);
   useEffect(() => {
     if (!toast) return;
@@ -352,6 +372,7 @@ export default function App() {
   useEffect(() => {
     const handle = (e) => {
       if (
+        e.defaultPrevented ||
         ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) ||
         e.target.isContentEditable ||
         exportOpen ||
@@ -553,7 +574,7 @@ export default function App() {
       ["gain", "Gain", 0.5, 1.5, 0.01, "", 1],
       ["offset", "Offset", -0.2, 0.2, 0.001, "", 0],
     ],
-    "RGB / HSL": [
+    RGB: [
       ["red", "Red channel", 0, 2, 0.01, "", 1],
       ["green", "Green channel", 0, 2, 0.01, "", 1],
       ["blue", "Blue channel", 0, 2, 0.01, "", 1],
@@ -562,9 +583,25 @@ export default function App() {
       ["luminance", "Luminance", -50, 50, 1, "", 0],
     ],
   };
-  const changed = Object.keys(grade).filter(
-    (k) => typeof grade[k] === "number" && grade[k] !== defaultGrade()[k],
-  ).length;
+  const changeHSL = (channel, key, value) => {
+    setActiveLook("custom");
+    change(
+      (g) => ({
+        ...g,
+        hsl: { ...g.hsl, [channel]: { ...g.hsl[channel], [key]: value } },
+      }),
+      `hsl-${channel}-${key}`,
+    );
+  };
+  const changed =
+    Object.keys(grade).filter(
+      (k) => typeof grade[k] === "number" && grade[k] !== defaultGrade()[k],
+    ).length +
+    Object.values(grade.hsl).reduce(
+      (count, values) =>
+        count + Object.values(values).filter((v) => v !== 0).length,
+      0,
+    );
   return (
     <div
       className={`app mobile-${mobile}`}
@@ -1020,33 +1057,38 @@ export default function App() {
             <span className="count">{String(changed).padStart(2, "0")}</span>
           </div>
           <div className="adjust-tabs">
-            {Object.keys(groups).map((c) => (
+            {[...Object.keys(groups), "HSL"].map((c) => (
               <button
                 key={c}
                 className={category === c ? "active" : ""}
+                aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
                 {c}
               </button>
             ))}
           </div>
-          <div className="adjustment-scroll">
+          <div className="adjustment-scroll" ref={adjustmentScrollRef}>
             <div className="adjust-section-title">
               <span>
                 {category === "Primary"
                   ? "PRIMARY BALANCE"
                   : category === "Tonal"
                     ? "LIGHT & TONAL RANGE"
-                    : "CHANNEL MIXER & HSL"}
+                    : category === "HSL"
+                      ? "COLOUR MIXER"
+                      : "RGB & GLOBAL COLOUR"}
               </span>
               <IconButton
                 title={`Reset ${category} adjustments`}
                 onClick={() => {
                   change((g) => ({
                     ...g,
-                    ...Object.fromEntries(
-                      groups[category].map(([k, , , , , , n]) => [k, n]),
-                    ),
+                    ...(category === "HSL"
+                      ? { hsl: defaultHSL() }
+                      : Object.fromEntries(
+                          groups[category].map(([k, , , , , , n]) => [k, n]),
+                        )),
                   }));
                   setActiveLook("custom");
                 }}
@@ -1054,33 +1096,54 @@ export default function App() {
                 <RotateCcw size={12} />
               </IconButton>
             </div>
-            {groups[category].map(
-              ([key, label, min, max, step, unit, neutral]) => (
-                <React.Fragment key={key}>
-                  {category === "Primary" && key === "temperature" && (
-                    <div className="control-divider">
-                      <span>WHITE BALANCE</span>
-                    </div>
-                  )}
-                  <Slider
-                    label={label}
-                    value={grade[key]}
-                    min={min}
-                    max={max}
-                    step={step}
-                    unit={unit}
-                    neutral={neutral}
-                    onChange={(v) => adjust(key, v)}
-                    color={
-                      key === "temperature"
-                        ? "linear-gradient(90deg,#729dd2,#d4bd85)"
-                        : key === "tint"
-                          ? "linear-gradient(90deg,#90c8a3,#bd8abd)"
-                          : undefined
-                    }
-                  />
-                </React.Fragment>
-              ),
+            {category === "HSL" ? (
+              <HSLMixer
+                value={grade.hsl}
+                selected={hslChannel}
+                onSelect={setHSLChannel}
+                onChange={changeHSL}
+                onResetSelected={() => {
+                  setActiveLook("custom");
+                  change((g) => ({
+                    ...g,
+                    hsl: { ...g.hsl, [hslChannel]: defaultHSL()[hslChannel] },
+                  }));
+                }}
+              />
+            ) : (
+              groups[category].map(
+                ([key, label, min, max, step, unit, neutral]) => (
+                  <React.Fragment key={key}>
+                    {category === "Primary" && key === "temperature" && (
+                      <div className="control-divider">
+                        <span>WHITE BALANCE</span>
+                      </div>
+                    )}
+                    <Slider
+                      label={
+                        WHEEL_LABELS[key]
+                          ? `${label} / ${WHEEL_LABELS[key].area}`
+                          : label
+                      }
+                      ariaLabel={label}
+                      value={grade[key]}
+                      min={min}
+                      max={max}
+                      step={step}
+                      unit={unit}
+                      neutral={neutral}
+                      onChange={(v) => adjust(key, v)}
+                      color={
+                        key === "temperature"
+                          ? "linear-gradient(90deg,#729dd2,#d4bd85)"
+                          : key === "tint"
+                            ? "linear-gradient(90deg,#90c8a3,#bd8abd)"
+                            : undefined
+                      }
+                    />
+                  </React.Fragment>
+                ),
+              )
             )}
             {category === "Primary" && (
               <>
@@ -1135,7 +1198,7 @@ export default function App() {
             </div>
             <span className="colour-model">
               {tool === "wheels"
-                ? "LIFT · GAMMA · GAIN · OFFSET"
+                ? "SHADOWS · MIDTONES · HIGHLIGHTS · ENTIRE IMAGE"
                 : "CUSTOM RGB CURVES"}
               <IconButton
                 title="Reset colour tool"
@@ -1442,12 +1505,30 @@ export default function App() {
               compare, then export. All controls and looks are non-destructive.
               Project settings are saved in this browser; media is temporary.
             </p>
+            <h3>Colour-by-colour HSL</h3>
+            <p>
+              Open Adjustments → HSL, choose one of eight colour swatches, then
+              adjust Hue, Saturation and Lightness from −100 to +100. Reset a
+              single colour or the entire mixer. The colour ranges overlap
+              smoothly; this is a colour selection, not a face or object mask.
+              All HSL changes are included in preview and exported LUTs.
+            </p>
+            <h3>Reading the colour wheels</h3>
+            <p>
+              Lift / Shadows / Black levels · Gamma / Midtones / Faces and
+              objects · Gain / Highlights / Brightness · Offset / Entire image /
+              Overall exposure. These descriptions explain where to start: the
+              wheels affect tonal ranges, not automatically detected faces or
+              objects. “Overall exposure” describes Offset’s whole-image reach;
+              the Exposure slider remains the EV control.
+            </p>
             <h3>A consistent colour pipeline</h3>
             <p>
               Chromatic grades display-referred, full-range RGB. Exposure and
               balance → lift / gamma / gain / offset → contrast and tonal
-              controls → RGB mix → saturation, vibrance and hue → luminance →
-              master curve → channel curves → output clamp.
+              controls → RGB mix → saturation, vibrance and hue → selective
+              colour HSL → luminance → master curve → channel curves → output
+              clamp.
             </p>
             <p>
               The GPU preview uses trilinear interpolation of a 33³

@@ -2,6 +2,7 @@
 // Verifies that JavaScript, CSS, public images, home navigation and worker URLs
 // all work without Vite's source-file transforms or a domain-root deployment.
 import assert from "node:assert/strict";
+import { generateLUT } from "../src/engine.js";
 import { readFile } from "node:fs/promises";
 import { servePages } from "./static-pages-server.mjs";
 import { join } from "node:path";
@@ -68,6 +69,31 @@ try {
   await expect(page.locator(".workspace-center")).toContainText(
     /Real-time engine|Compatibility engine/,
   );
+  await page.getByRole("button", { name: "HSL", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Select Orange colour range", exact: true })
+    .click();
+  await page
+    .getByRole("spinbutton", { name: "Orange hue value", exact: true })
+    .fill("25");
+  await page
+    .getByRole("spinbutton", { name: "Orange saturation value", exact: true })
+    .fill("-30");
+  await page
+    .getByRole("spinbutton", { name: "Orange lightness value", exact: true })
+    .fill("12");
+  await expect(page.locator(".wheel-label").nth(0)).toContainText(
+    "Lift / Shadows",
+  );
+  await expect(page.locator(".wheel-label").nth(1)).toContainText(
+    "Faces and objects",
+  );
+  await expect(page.locator(".wheel-label").nth(2)).toContainText(
+    "Gain / Highlights",
+  );
+  await expect(page.locator(".wheel-label").nth(3)).toContainText(
+    "Overall exposure",
+  );
   await page
     .locator("input[type=file]")
     .setInputFiles("tests/fixtures/test-pattern.mp4");
@@ -82,6 +108,21 @@ try {
   const download = await downloadPromise;
   const cube = await readFile(await download.path(), "utf8");
   assert.match(cube, /LUT_3D_SIZE 33/);
+  const savedGrade = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("chromatic-project")).grade,
+  );
+  const expectedData = generateLUT(savedGrade, 33),
+    rows = cube.split("\n").filter((l) => /^\d/.test(l));
+  for (const index of [0, 1, 1000, 12345, 35936])
+    rows[index]
+      .split(" ")
+      .map(Number)
+      .forEach((v, k) =>
+        assert.ok(
+          Math.abs(v - expectedData[index * 4 + k]) < 1e-7,
+          "Published HSL export must match the transform",
+        ),
+      );
   assert.equal(
     cube.split("\n").filter((line) => /^\d/.test(line)).length,
     33 ** 3,
@@ -122,6 +163,16 @@ try {
     await mobile.evaluate(() => document.documentElement.scrollWidth),
     402,
   );
+  await mobile.getByRole("button", { name: "HSL", exact: true }).click();
+  await mobile
+    .getByRole("button", { name: "Select Blue colour range", exact: true })
+    .click();
+  await mobile
+    .getByRole("spinbutton", { name: "Blue saturation value", exact: true })
+    .fill("-15");
+  await expect(
+    mobile.getByRole("slider", { name: "Blue saturation", exact: true }),
+  ).toHaveValue("-15");
   await mobile.getByRole("button", { name: "Colour", exact: true }).click();
   await expect(mobile.locator(".colour-panel")).toBeVisible();
   await mobile.getByRole("button", { name: "Export LUT", exact: true }).click();
@@ -136,7 +187,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    `PASS ${publishedRoot} on plain static hosting at /LUTSMaker/: app, CSS, images, GPU/CPU engine, MP4 decoding, worker LUT download, home navigation, mobile portrait/landscape; no browser errors.`,
+    `PASS ${publishedRoot} on plain static hosting at /LUTSMaker/: app, CSS, images, GPU/CPU engine, HSL controls/export, wheel labels, MP4 decoding, worker LUT download, home navigation, mobile portrait/landscape; no browser errors.`,
   );
 } finally {
   if (browser) await browser.close();

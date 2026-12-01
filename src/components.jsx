@@ -1,6 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
-import { RotateCcw, Plus, Minus, MoveUpRight } from "lucide-react";
+import React, { useEffect, useRef, useState, useId } from "react";
+import { RotateCcw, Plus, Minus, Check } from "lucide-react";
 import { clamp, identityCurve } from "./engine.js";
+import { HSL_RANGES } from "./hsl.js";
+
+export const WHEEL_LABELS = {
+  lift: { area: "Shadows", description: "Black levels" },
+  gamma: { area: "Midtones", description: "Faces and objects" },
+  gain: { area: "Highlights", description: "Brightness" },
+  offset: { area: "Entire image", description: "Overall exposure" },
+};
 export function IconButton({ children, title, ...props }) {
   return (
     <button className="icon-button" title={title} aria-label={title} {...props}>
@@ -18,7 +26,10 @@ export function Slider({
   unit = "",
   neutral = 0,
   color,
+  ariaLabel = label,
+  gradient,
 }) {
+  const id = useId();
   const format = (v) =>
     step < 0.1
       ? Number(v).toFixed(2)
@@ -26,13 +37,16 @@ export function Slider({
         Number(v).toFixed(step < 1 ? 1 : 0);
   return (
     <div
-      className="slider-control"
-      style={{ "--slider-color": color || "var(--accent)" }}
+      className={`slider-control${gradient ? " gradient-slider" : ""}`}
+      style={{
+        "--slider-color": color || "var(--accent)",
+        "--track-gradient": gradient,
+      }}
     >
       <div className="slider-label">
-        <label>{label}</label>
+        <label htmlFor={id}>{label}</label>
         <input
-          aria-label={`${label} value`}
+          aria-label={`${ariaLabel} value`}
           className="number-input"
           type="number"
           value={value}
@@ -47,7 +61,8 @@ export function Slider({
         <span className="unit">{unit}</span>
       </div>
       <input
-        aria-label={label}
+        id={id}
+        aria-label={ariaLabel}
         title={`${label}: ${format(value)}${unit}. Double-click to reset.`}
         type="range"
         min={min}
@@ -64,8 +79,114 @@ export function Slider({
     </div>
   );
 }
+export function HSLMixer({
+  value,
+  selected,
+  onSelect,
+  onChange,
+  onResetSelected,
+}) {
+  const band = HSL_RANGES.find((b) => b.id === selected);
+  const controls = value[selected];
+  const gradients = {
+    hue: `linear-gradient(90deg, hsl(${band.hue - 45} 65% 58%), hsl(${band.hue} 65% 58%), hsl(${band.hue + 45} 65% 58%))`,
+    saturation: `linear-gradient(90deg, #838a87, hsl(${band.hue} 45% 58%), hsl(${band.hue} 100% 58%))`,
+    lightness: `linear-gradient(90deg, #141a17, hsl(${band.hue} 60% 55%), #e9eee9)`,
+  };
+  return (
+    <div className="hsl-mixer" style={{ "--selected-colour": band.color }}>
+      <p className="hsl-intro">Pick a colour. Make it yours.</p>
+      <div
+        className="hsl-swatches"
+        role="group"
+        aria-label="HSL colour ranges"
+        onKeyDown={(e) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
+            return;
+          e.preventDefault();
+          e.stopPropagation();
+          const current = HSL_RANGES.findIndex((b) => b.id === selected);
+          const next =
+            e.key === "Home"
+              ? 0
+              : e.key === "End"
+                ? 7
+                : (current + (e.key === "ArrowRight" ? 1 : 7)) % 8;
+          onSelect(HSL_RANGES[next].id);
+          e.currentTarget.querySelectorAll("button")[next].focus();
+        }}
+      >
+        {HSL_RANGES.map((b) => {
+          const modified = Object.values(value[b.id]).some((v) => v !== 0);
+          return (
+            <button
+              key={b.id}
+              className={`hsl-swatch${selected === b.id ? " active" : ""}${modified ? " modified" : ""}`}
+              style={{ "--swatch": b.color }}
+              aria-label={`Select ${b.name} colour range`}
+              aria-pressed={selected === b.id}
+              title={`${b.name}${modified ? " · adjusted" : ""}`}
+              onClick={() => onSelect(b.id)}
+            >
+              <span className="hsl-swatch-dot">
+                {selected === b.id && <Check size={13} />}
+              </span>
+              <span>{b.name}</span>
+              <i aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+      <div className="hsl-selection">
+        <div>
+          <span className="hsl-selection-dot" />
+          <strong>{band.name}</strong>
+          <span>COLOUR RANGE</span>
+        </div>
+        <button
+          className="text-button"
+          aria-label={`Reset ${band.name} HSL`}
+          disabled={!Object.values(controls).some((v) => v !== 0)}
+          onClick={onResetSelected}
+        >
+          <RotateCcw size={12} />
+          Reset
+        </button>
+      </div>
+      <p className="hsl-description">{band.description}</p>
+      {[
+        ["hue", "Hue"],
+        ["saturation", "Saturation"],
+        ["lightness", "Lightness"],
+      ].map(([key, label]) => (
+        <Slider
+          key={key}
+          label={label}
+          ariaLabel={`${band.name} ${label.toLowerCase()}`}
+          value={controls[key]}
+          min={-100}
+          max={100}
+          onChange={(v) => onChange(selected, key, v)}
+          gradient={gradients[key]}
+        />
+      ))}
+      <div className="hsl-hint">
+        <span>−100</span>
+        <span>0 is unchanged</span>
+        <span>+100</span>
+      </div>
+      <p className="hsl-note">
+        Changes blend into neighbouring colours. Grays stay neutral. Included in
+        your LUT.
+      </p>
+    </div>
+  );
+}
+
 export function Wheel({ name, value, master, onChange, onMaster, onReset }) {
   const ref = useRef();
+  const descriptionId = useId();
+  const info = WHEEL_LABELS[name.toLowerCase()];
   const update = (e) => {
     const rect = ref.current.getBoundingClientRect(),
       radius = rect.width / 2;
@@ -88,7 +209,12 @@ export function Wheel({ name, value, master, onChange, onMaster, onReset }) {
   return (
     <div className="wheel-unit">
       <div className="wheel-title">
-        <span>{name}</span>
+        <div className="wheel-label" id={descriptionId}>
+          <span>
+            {name} <span className="wheel-slash">/</span> {info.area}
+          </span>
+          <small>{info.description}</small>
+        </div>
         <IconButton title={`Reset ${name}`} onClick={onReset}>
           <RotateCcw size={12} />
         </IconButton>
@@ -98,6 +224,8 @@ export function Wheel({ name, value, master, onChange, onMaster, onReset }) {
         ref={ref}
         role="slider"
         aria-label={`${name} colour balance`}
+        aria-describedby={descriptionId}
+        title={`${name} / ${info.area} / ${info.description}`}
         aria-valuetext={`Red blue ${value[0]}, green magenta ${value[1]}`}
         aria-valuemin={-1}
         aria-valuemax={1}
@@ -154,6 +282,7 @@ export function Wheel({ name, value, master, onChange, onMaster, onReset }) {
       <input
         type="range"
         aria-label={`${name} master`}
+        aria-describedby={descriptionId}
         min={min}
         max={max}
         step="0.001"
@@ -163,7 +292,7 @@ export function Wheel({ name, value, master, onChange, onMaster, onReset }) {
         style={{ "--fill": `${((master - min) / (max - min)) * 100}%` }}
       />
       <div className="wheel-master">
-        <span>MASTER</span>
+        <span>LEVEL</span>
         <button
           onDoubleClick={() => onMaster(neutral)}
           onClick={() => onMaster(neutral)}
@@ -287,8 +416,14 @@ export function Curves({ curves, onChange }) {
           preserveAspectRatio="none"
           aria-label={`${channel} curve editor`}
           onPointerDown={(e) => {
-            const xy = coord(e), rect = ref.current.getBoundingClientRect();
-            const distances = points.map(p => Math.hypot((p[0] - xy[0]) * rect.width, (p[1] - xy[1]) * rect.height));
+            const xy = coord(e),
+              rect = ref.current.getBoundingClientRect();
+            const distances = points.map((p) =>
+              Math.hypot(
+                (p[0] - xy[0]) * rect.width,
+                (p[1] - xy[1]) * rect.height,
+              ),
+            );
             const index = distances.indexOf(Math.min(...distances));
             // A generous invisible hit area makes small curve nodes usable with fingers.
             if (distances[index] <= 24) {

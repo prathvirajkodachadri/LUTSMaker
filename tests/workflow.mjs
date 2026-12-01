@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateLUT } from "../src/engine.js";
 import { mkdir, readFile } from "node:fs/promises";
 import { launchBrowser } from "./browser-helper.mjs";
 import { expect as baseExpect } from "@playwright/test";
@@ -68,10 +69,88 @@ try {
   await page
     .getByRole("spinbutton", { name: "Gamma value", exact: true })
     .fill("1.1");
-  await page.getByRole("button", { name: "RGB / HSL", exact: true }).click();
+  await page.getByRole("button", { name: "RGB", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Hue rotation value", exact: true })
     .fill("12");
+  await page.getByRole("button", { name: "HSL", exact: true }).click();
+  assert.equal(await page.locator(".hsl-swatch").count(), 8);
+  await page
+    .getByRole("button", { name: "Select Orange colour range", exact: true })
+    .click();
+  await page
+    .getByRole("spinbutton", { name: "Orange hue value", exact: true })
+    .fill("25");
+  await page
+    .getByRole("spinbutton", { name: "Orange saturation value", exact: true })
+    .fill("-30");
+  await page
+    .getByRole("spinbutton", { name: "Orange lightness value", exact: true })
+    .fill("12");
+  await page
+    .getByRole("button", { name: "Select Blue colour range", exact: true })
+    .click();
+  await page
+    .getByRole("spinbutton", { name: "Blue saturation value", exact: true })
+    .fill("20");
+  await page
+    .getByRole("button", { name: "Select Orange colour range", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Orange hue", exact: true }),
+  ).toHaveValue("25");
+  await page
+    .getByRole("button", { name: "Reset Orange HSL", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Orange hue", exact: true }),
+  ).toHaveValue("0");
+  await page
+    .getByRole("button", { name: "Undo (⌘/Ctrl Z)", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Orange hue", exact: true }),
+  ).toHaveValue("25");
+  await page
+    .getByRole("button", { name: "Reset HSL adjustments", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Select Blue colour range", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Blue saturation", exact: true }),
+  ).toHaveValue("0");
+  await page
+    .getByRole("button", { name: "Undo (⌘/Ctrl Z)", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Blue saturation", exact: true }),
+  ).toHaveValue("20");
+  await page.reload();
+  await page.getByRole("button", { name: "HSL", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Select Orange colour range", exact: true })
+    .click();
+  await expect(
+    page.getByRole("slider", { name: "Orange hue", exact: true }),
+  ).toHaveValue("25");
+  await expect(
+    page.getByRole("slider", { name: "Orange saturation", exact: true }),
+  ).toHaveValue("-30");
+  for (const [i, heading, description] of [
+    [0, "Lift / Shadows", "Black levels"],
+    [1, "Gamma / Midtones", "Faces and objects"],
+    [2, "Gain / Highlights", "Brightness"],
+    [3, "Offset / Entire image", "Overall exposure"],
+  ]) {
+    await expect(page.locator(".wheel-label").nth(i)).toContainText(heading);
+    await expect(page.locator(".wheel-label").nth(i)).toContainText(
+      description,
+    );
+  }
+  console.log(
+    "PASS selective HSL: eight swatches, independent channels, single/all resets, undo, reload persistence, beginner-friendly wheels",
+  );
   await page
     .getByRole("slider", { name: "Lift colour balance", exact: true })
     .focus();
@@ -100,6 +179,21 @@ try {
   await download.saveAs(".playwright/qa.cube");
   const cube = await readFile(".playwright/qa.cube", "utf8");
   assert.match(cube, /LUT_3D_SIZE 17/);
+  const persisted = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("chromatic-project")).grade,
+  );
+  const expectedLUT = generateLUT(persisted, 17),
+    exportRows = cube.split("\n").filter((l) => /^\d/.test(l));
+  for (const index of [1, 17, 256, 1023, 3000, 4912])
+    exportRows[index]
+      .split(" ")
+      .map(Number)
+      .forEach((v, k) =>
+        assert.ok(
+          Math.abs(v - expectedLUT[index * 4 + k]) < 1e-7,
+          "HSL export must match the saved grading transform",
+        ),
+      );
   assert.equal(cube.split("\n").filter((l) => /^\d/.test(l)).length, 17 ** 3);
   console.log("CHECK downloaded LUT");
   await page.getByRole("button", { name: /65.*High precision/ }).click();
@@ -107,7 +201,7 @@ try {
     .getByRole("button", { name: "Test on footage", exact: true })
     .click();
   await expect(page.getByText("65³ LUT TEST", { exact: true })).toBeVisible({
-    timeout: 15000,
+    timeout: 30000,
   });
   await page
     .getByRole("button", { name: "Exit LUT test", exact: true })
@@ -195,6 +289,8 @@ try {
       temperature: 17,
       saturation: 0.82,
     };
+    grade.hsl.orange = { hue: 25, saturation: -35, lightness: 10 };
+    grade.hsl.blue = { hue: -20, saturation: 20, lightness: -12 };
     const data = generateLUT(grade, 33);
     renderer.setLUT(data, 33);
     renderer.draw(image, 0);
@@ -249,6 +345,25 @@ try {
     await mobile.getByRole("button", { name: tab, exact: true }).click();
     await expect(mobile.locator(selector)).toBeVisible();
   }
+  await mobile.getByRole("button", { name: "Adjust", exact: true }).click();
+  await mobile.getByRole("button", { name: "HSL", exact: true }).click();
+  await mobile
+    .getByRole("button", { name: "Select Aqua colour range", exact: true })
+    .click();
+  await mobile
+    .getByRole("spinbutton", { name: "Aqua saturation value", exact: true })
+    .fill("-25");
+  await expect(
+    mobile.getByRole("slider", { name: "Aqua saturation", exact: true }),
+  ).toHaveValue("-25");
+  assert.equal(
+    await mobile.evaluate(() => document.documentElement.scrollWidth),
+    402,
+  );
+  await mobile.screenshot({
+    path: ".playwright/mobile-hsl.png",
+    fullPage: true,
+  });
   await mobile.getByRole("button", { name: "Colour", exact: true }).click();
   await mobile.screenshot({
     path: ".playwright/mobile-wheels.png",

@@ -3085,4 +3085,314 @@ input[type="range"]::-moz-range-track {
   }
 }
 /* iOS Safari zooms text inputs below 16px; keep editing within the workspace. */
-@media(max-width:900px){.number-input{font-size:16px;height:32px;width:66px}.slider-label{height:32px}.name-field input{font-size:16px}.scopes-panel select{font-size:16px;max-width:165px}}
+@media (max-width: 900px) {
+  .number-input {
+    font-size: 16px;
+    height: 32px;
+    width: 66px;
+  }
+  .slider-label {
+    height: 32px;
+  }
+  .name-field input {
+    font-size: 16px;
+  }
+  .scopes-panel select {
+    font-size: 16px;
+    max-width: 165px;
+  }
+}
+/* Beginner-friendly wheel headings retain the standard technical names. */
+.wheel-title {
+  align-items: flex-start;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+.wheel-label {
+  min-width: 0;
+  line-height: 1.4;
+}
+.wheel-label > span {
+  display: block;
+  font-weight: 500;
+  font-size: 10px;
+  color: #c1d2c7;
+}
+.wheel-slash {
+  color: #5f7668;
+  margin: 0 1px;
+}
+.wheel-label small {
+  display: block;
+  font-size: 8px;
+  color: #81988b;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.adjust-tabs {
+  gap: 0;
+  justify-content: space-between;
+}
+.adjust-tabs > button {
+  padding: 0 4px;
+  min-width: 35px;
+}
+/* Colour-by-colour HSL, with a swatch rail and three independent controls. */
+.hsl-intro {
+  font-size: 10px;
+  color: #99aca1;
+  margin: 2px 0 12px;
+  line-height: 1.6;
+}
+.hsl-swatches {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(24px, 1fr));
+  gap: 3px;
+  margin: 0 -3px 14px;
+  padding: 5px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.hsl-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 41px;
+  min-width: 0;
+  border-radius: 5px;
+  padding: 4px 1px;
+  color: #7e9487;
+}
+.hsl-swatch:hover {
+  background: #b7e6cf08;
+}
+.hsl-swatch.active {
+  background: #b7e6cf0b;
+  color: #dcebe1;
+}
+.hsl-swatch-dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: #152019;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.hsl-swatch.active .hsl-swatch-dot {
+  box-shadow:
+    0 0 0 2px #1b2220,
+    0 0 0 3px var(--swatch);
+}
+.hsl-swatch > span:nth-child(2) {
+  display: none;
+}
+.hsl-swatch i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: transparent;
+}
+.hsl-swatch.modified i {
+  background: var(--swatch);
+}
+.hsl-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #303d35;
+}
+.hsl-selection > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.hsl-selection strong {
+  font-size: 12px;
+  color: #d4e2d8;
+  font-weight: 550;
+}
+.hsl-selection > div > span:last-child {
+  font-size: 6px;
+  color: #70877a;
+  letter-spacing: 0.8px;
+}
+.hsl-selection-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--selected-colour);
+}
+.hsl-selection .text-button {
+  font-size: 8px;
+}
+.hsl-description {
+  font-size: 8px;
+  color: #809889;
+  margin: 7px 0 20px;
+  line-height: 1.65;
+}
+.hsl-mixer .number-input {
+  color: #c4d6cb;
+}
+.hsl-mixer .slider-control {
+  margin-bottom: 19px;
+}
+.slider-control.gradient-slider input[type="range"] {
+  background-image: var(--track-gradient) !important;
+  background-color: transparent !important;
+}
+.hsl-mixer input[type="range"]::-webkit-slider-thumb {
+  background: var(--selected-colour);
+  height: 10px;
+  width: 10px;
+  box-shadow: 0 0 0 2px #1b2220;
+}
+.hsl-mixer input[type="range"]::-moz-range-thumb {
+  background: var(--selected-colour);
+  height: 10px;
+  width: 10px;
+}
+.hsl-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 7px;
+  color: #698373;
+  margin-top: -3px;
+}
+.hsl-note {
+  font-size: 8px;
+  line-height: 1.8;
+  color: #789583;
+  border-top: 1px solid #303d35;
+  margin: 16px 0 2px;
+  padding-top: 12px;
+}
+@media (max-width: 1200px) and (min-width: 901px) {
+  .wheel-label > span {
+    font-size: 8px;
+  }
+  .wheel-label small {
+    font-size: 7px;
+  }
+  .wheel-title {
+    margin-bottom: 12px;
+  }
+  .hsl-swatches {
+    gap: 2px;
+  }
+  .hsl-swatch-dot {
+    height: 18px;
+    width: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .wheel-label > span {
+    font-size: 11px;
+  }
+  .wheel-label small {
+    font-size: 9px;
+    line-height: 1.5;
+    margin-top: 3px;
+  }
+  .wheel-title {
+    max-width: 170px;
+    gap: 2px;
+  }
+  .wheel-title > .icon-button {
+    width: 25px;
+    height: 25px;
+  }
+  .adjust-tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .adjust-tabs > button {
+    min-width: 45px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .hsl-intro {
+    font-size: 12px;
+    margin: 0 0 15px;
+  }
+  .hsl-swatches {
+    grid-template-columns: repeat(8, minmax(37px, 1fr));
+    gap: 4px;
+    margin: 0 -4px 20px;
+    padding: 6px 3px 8px;
+  }
+  .hsl-swatch {
+    min-height: 58px;
+    padding: 5px 1px;
+    gap: 7px;
+  }
+  .hsl-swatch-dot {
+    width: 25px;
+    height: 25px;
+  }
+  .hsl-swatch > span:nth-child(2) {
+    display: block;
+    font-size: 7px;
+  }
+  .hsl-swatch i {
+    height: 3px;
+    width: 3px;
+  }
+  .hsl-selection {
+    padding-top: 18px;
+  }
+  .hsl-selection strong {
+    font-size: 15px;
+  }
+  .hsl-selection > div > span:last-child {
+    font-size: 7px;
+  }
+  .hsl-selection .text-button {
+    font-size: 11px;
+    min-height: 35px;
+    padding: 5px;
+  }
+  .hsl-description {
+    font-size: 10px;
+    margin: 3px 0 25px;
+  }
+  .hsl-mixer .slider-control {
+    margin-bottom: 22px;
+  }
+  .hsl-mixer input[type="range"]::-webkit-slider-thumb {
+    height: 16px;
+    width: 16px;
+  }
+  .hsl-mixer input[type="range"]::-moz-range-thumb {
+    height: 16px;
+    width: 16px;
+  }
+  .hsl-hint {
+    font-size: 9px;
+    margin-top: -6px;
+  }
+  .hsl-note {
+    font-size: 10px;
+    margin-top: 23px;
+    padding-top: 15px;
+  }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  .wheel-label > span {
+    font-size: 10px;
+  }
+  .wheel-label small {
+    font-size: 8px;
+  }
+  .hsl-swatches {
+    grid-template-columns: repeat(8, minmax(34px, 1fr));
+  }
+}

@@ -28,6 +28,8 @@ try {
       highlights: -17,
       hue: 8,
     };
+    grade.hsl.orange = { hue: 28, saturation: -30, lightness: 12 };
+    grade.hsl.blue = { hue: -18, saturation: 25, lightness: -20 };
     grade.wheels.lift = [-0.09, 0.07];
     grade.curves.rgb[2] = [0.5, 0.54];
     const data = generateLUT(grade, size);
