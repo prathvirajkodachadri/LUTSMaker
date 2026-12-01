@@ -1,0 +1,4 @@
+# Source lives in studio.html, src/ and public/. These are deployable build outputs.
+/index.html linguist-generated=true
+/assets/** linguist-generated=true
+/media/** linguist-generated=true

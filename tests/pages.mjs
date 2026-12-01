@@ -3,25 +3,29 @@
 // all work without Vite's source-file transforms or a domain-root deployment.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { preview } from "vite";
+import { servePages } from "./static-pages-server.mjs";
+import { join } from "node:path";
 import { expect as baseExpect } from "@playwright/test";
 import { launchBrowser } from "./browser-helper.mjs";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 const prefix = "/LUTSMaker/";
-const server = await preview({
-  base: prefix,
-  preview: { host: "0.0.0.0", port: 0, open: false },
-});
+const publishedRoot = process.argv.includes("--repository") ? "." : "dist";
+const server = await servePages(publishedRoot, prefix);
 let browser;
 try {
-  const { port } = server.httpServer.address();
+  const { port } = server.address();
   const origin = `http://127.0.0.1:${port}`;
-  const html = await readFile("dist/index.html", "utf8");
+  const html = await readFile(join(publishedRoot, "index.html"), "utf8");
   assert.match(html, /src="\/LUTSMaker\/assets\/[^"\s]+\.js"/);
   assert.match(html, /href="\/LUTSMaker\/assets\/[^"\s]+\.css"/);
   assert.ok(!html.includes("/src/main.jsx"), "Pages must not serve source JSX");
 
+  assert.equal(
+    (await fetch(`${origin}${prefix}assets/missing.js`)).status,
+    404,
+  );
+  assert.equal((await fetch(`${origin}${prefix}.nojekyll`)).status, 200);
   browser = await launchBrowser();
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
@@ -104,13 +108,39 @@ try {
     );
     assert.equal(status, 200, `Asset failed: ${url}`);
   }
+  const mobile = await browser.newPage({
+    viewport: { width: 402, height: 874 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  mobile.on("pageerror", (error) => errors.push(error.message));
+  await mobile.goto(`${origin}${prefix}`);
+  await expect(
+    mobile.getByRole("button", { name: "Export LUT", exact: true }),
+  ).toBeVisible();
+  assert.equal(
+    await mobile.evaluate(() => document.documentElement.scrollWidth),
+    402,
+  );
+  await mobile.getByRole("button", { name: "Colour", exact: true }).click();
+  await expect(mobile.locator(".colour-panel")).toBeVisible();
+  await mobile.getByRole("button", { name: "Export LUT", exact: true }).click();
+  await expect(mobile.getByRole("dialog")).toBeVisible();
+  await mobile
+    .getByRole("button", { name: "Close export", exact: true })
+    .click();
+  await mobile.setViewportSize({ width: 874, height: 402 });
+  assert.equal(
+    await mobile.evaluate(() => document.documentElement.scrollWidth),
+    874,
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS GitHub Pages /LUTSMaker/: compiled app, CSS, images, GPU/CPU engine, MP4 decoding, worker LUT download, home navigation; no browser errors.",
+    `PASS ${publishedRoot} on plain static hosting at /LUTSMaker/: app, CSS, images, GPU/CPU engine, MP4 decoding, worker LUT download, home navigation, mobile portrait/landscape; no browser errors.`,
   );
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve, reject) =>
-    server.httpServer.close((error) => (error ? reject(error) : resolve())),
+    server.close((error) => (error ? reject(error) : resolve())),
   );
 }

@@ -20,31 +20,49 @@ npm run preview
 
 Deploy `dist/` to any HTTPS static host. No API, database, credentials, external fonts, analytics, or media-upload service is required. The development server accepts Arena preview hosts and binds to `0.0.0.0`.
 
-## GitHub Pages deployment
+## GitHub Pages deployment — no custom Actions permission required
 
 The project site is **https://prathvirajkodachadri.github.io/LUTSMaker/**.
 
-Vite source files cannot be published directly from `main` with the legacy branch/Jekyll Pages builder: browsers cannot execute source JSX, and domain-root asset URLs do not work at the project prefix.
+This repository's existing Pages configuration publishes **`main` → `/ (root)`**. Keep that setting. A compiled website is now checked into that root, so GitHub can serve the actual application rather than raw React/JSX. **No WordPress, custom Actions workflow, workflow-write permission, paid hosting, or Pages administration change is required for this publishing method.**
 
-The deployment workflow is preserved as the inactive template [`docs/deploy-pages.yml.example`](docs/deploy-pages.yml.example). It is not installed automatically because the repository integration does not have permission to write GitHub Actions workflow files. **Merging this fix alone will not deploy the website.** A repository owner must complete these one-time steps:
+### What is source and what is published?
 
-1. Merge the deployment fix into `main`.
-2. In **Repository Settings → Pages → Build and deployment → Source**, choose **GitHub Actions** (not “Deploy from a branch”).
-3. Open [`docs/deploy-pages.yml.example`](docs/deploy-pages.yml.example) on `main` and copy its complete contents.
-4. On the repository's **Code** tab, select **Add file → Create new file**. Name the file **`.github/workflows/deploy-pages.yml`**, paste the copied YAML, and commit it to `main` through GitHub (or open and merge a PR if branch protection requires it). Do not retain the `.example` suffix in the installed filename. Creating an active workflow requires the appropriate repository permissions.
-5. Check the **Build, test and deploy GitHub Pages** workflow under **Actions**. Once the workflow exists on `main`, you can also select **Run workflow** on `main` to retry deployment. After a successful deployment, refresh **https://prathvirajkodachadri.github.io/LUTSMaker/**.
+- **Edit `studio.html`, `src/`, `public/`, and `vite.config.js`** to develop the application.
+- **`index.html`, `assets/`, `media/`, and `.nojekyll` at the repository root are generated publication files.** These small, deployable assets are intentionally tracked because Pages is serving the repository root. Do not edit them by hand.
+- `npm run dev` loads `studio.html` at `/` with normal Vite/React hot reload. It does not run the checked-in compiled application.
+- `npm run build` still creates an ordinary root-hosted production build in ignored `dist/`.
+- `npm run release:pages` builds for `/LUTSMaker/`, then replaces only the four generated publication paths with that build. Source files, Git metadata, and documentation are not removed.
+- `.nojekyll` tells GitHub Pages to serve the compiled files directly without Jekyll processing. No browser needs to compile JSX or run Node.js.
 
-Once installed, the workflow runs numerical tests, builds with `/LUTSMaker/` as Vite's base, browser-tests that exact production subpath, and uploads and deploys **only `dist/`**. Pull requests run the build and browser test without deploying; subsequent pushes to `main` deploy automatically. The `.example` template itself never runs. Do not commit `dist/` or point Pages at the source repository root.
-
-To reproduce the deployed build locally:
+### Publish a change
 
 ```sh
-npm run test:pages                  # Build + real browser test at /LUTSMaker/
+npm ci
+npm test
+npm run release:pages             # Compile and refresh the checked-in Pages files
+npm run test:release              # Rebuild, check for stale output, test the published root
+```
+
+Commit the source changes **and** generated publication files to the working branch, then merge its PR into `main`. The existing GitHub Pages build/deployment runs on that merge. Check **Actions → pages build and deployment** and wait for success before refreshing the project URL. Until the PR is merged and deployment completes, the public site still serves the previous version.
+
+**Run the release command whenever application source or build dependencies change.** There is no custom server-side rebuild in this mode; `test:release` detects missing, changed, or obsolete generated assets so an old bundle is not silently published with new source.
+
+The release browser test uses a **plain static file server**, not Vite: it verifies the actual checked-in `index.html`, compiled JavaScript/CSS, sample image, background LUT worker, local MP4 decoding, LUT download, home navigation, and mobile portrait/landscape at `/LUTSMaker/`. Missing assets return real 404s rather than falling back to an HTML page.
+
+For an optional preview of a fresh build:
+
+```sh
+npm run test:pages                # Browser-test dist/ at the project prefix
 npm run preview -- --base=/LUTSMaker/
 # Open http://localhost:4173/LUTSMaker/
 ```
 
-The sample image and home link use `import.meta.env.BASE_URL`, so normal root-hosted builds (`npm run build`) still work. For another hosting prefix, use `npm run build -- --base=/your-prefix/`.
+The sample image and home link use `import.meta.env.BASE_URL`, so other hosting prefixes also work with `npm run build -- --base=/your-prefix/`.
+
+### Optional future Actions-based deployment
+
+[`docs/deploy-pages.yml.example`](docs/deploy-pages.yml.example) remains an **inactive, optional template** for a repository owner who later wants CI to rebuild and deploy on every push. It is not needed for the current root-publication setup. Installing it would require creating `.github/workflows/deploy-pages.yml` and switching the Pages source to GitHub Actions. Do not make that switch unless the active workflow has actually been installed.
 
 ## Workflow
 
@@ -86,9 +104,10 @@ Import the LUT as a full-range creative 3D LUT into Resolve, Premiere, After Eff
 ## Validation
 
 ```sh
-npm test                         # Numerical transform / LUT conformance tests
+npm test                         # Numerical LUT tests + safe publication tests
 npm run dev                      # Leave running in another terminal
 npm run test:browser              # Actual Chromium workflow, GPU, fallback, responsive tests
+npm run test:release              # Actual checked-in Pages release on plain static hosting
 FFMPEG_PATH=/path/to/ffmpeg npm run test:external
 ```
 
@@ -113,6 +132,9 @@ MOV describes a container, not a codec: ProRes, HEVC, and HDR support depend on 
 
 ## Source map
 
+- `studio.html` — editable HTML entry; Vite serves it at `/` during development.
+- `index.html`, `assets/`, `media/`, `.nojekyll` — compiled GitHub Pages publication.
+- `scripts/publish-pages.mjs` — restricted, reproducible publication sync and freshness check.
 - `src/App.jsx` — workspace, media lifecycle, project state, undo/redo, export flow.
 - `src/components.jsx` — accessible controls, wheels, curves, sampled monitors.
 - `src/engine.js` — deterministic CPU grading, LUT sampling, `.cube` serialization.

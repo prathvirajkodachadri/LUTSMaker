@@ -11,7 +11,9 @@
     "test:browser": "node tests/workflow.mjs",
     "test:external": "node tests/verify-ffmpeg.mjs",
     "build:pages": "vite build --base=/LUTSMaker/",
-    "test:pages": "npm run build:pages && node tests/pages.mjs"
+    "test:pages": "npm run build:pages && node tests/pages.mjs",
+    "release:pages": "npm run build:pages && node scripts/publish-pages.mjs",
+    "test:release": "npm run build:pages && node scripts/publish-pages.mjs --check && node tests/pages.mjs --repository"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
